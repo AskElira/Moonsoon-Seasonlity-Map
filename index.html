@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Southeast Asia Monsoon Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+#map { position: absolute; inset: 0; background: #dde7f0; }
+
+.panel {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-radius: 14px;
+  padding: 16px 18px 14px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06);
+  width: 340px;
+  max-width: calc(100vw - 32px);
+}
+.panel h1 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1d1d1f;
+  letter-spacing: -0.01em;
+}
+.panel .subtitle { font-size: 12px; color: #6e6e73; margin-top: 2px; margin-bottom: 14px; }
+.month-display { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.month-name { font-size: 26px; font-weight: 600; color: #1d1d1f; letter-spacing: -0.02em; line-height: 1.1; }
+.month-num { font-size: 11px; color: #86868b; }
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(to right, #d2d2d7 0%, #d2d2d7 100%);
+  border-radius: 2px;
+  outline: none;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  border: 0.5px solid rgba(0,0,0,0.1);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+  cursor: pointer;
+}
+.slider::-moz-range-thumb {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  border: 0.5px solid rgba(0,0,0,0.1);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+  cursor: pointer;
+}
+.month-buttons {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.month-btn {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 6px 0;
+  border: none;
+  background: #f2f2f5;
+  border-radius: 6px;
+  color: #1d1d1f;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+.month-btn:hover { background: #e8e8eb; }
+.month-btn:active { transform: scale(0.96); }
+.month-btn.active { background: #007aff; color: #fff; }
+.month-btn.active:hover { background: #0070ec; }
+
+.legend { border-top: 1px solid #ececef; padding-top: 12px; }
+.legend-title { font-size: 10px; font-weight: 600; color: #6e6e73; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+.legend-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; color: #1d1d1f; }
+.legend-swatch { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.06); }
+
+.popup-content { font-size: 13px; line-height: 1.5; min-width: 240px; }
+.popup-content h3 { font-size: 14px; font-weight: 600; margin-bottom: 2px; color: #1d1d1f; letter-spacing: -0.01em; }
+.popup-content .region-tag { font-size: 11px; color: #86868b; margin-bottom: 6px; }
+.popup-content .status { font-weight: 500; padding: 3px 9px; border-radius: 5px; display: inline-block; margin: 2px 0 8px; font-size: 11px; }
+.popup-content .note { color: #3a3a3c; font-size: 12px; margin-bottom: 8px; line-height: 1.45; }
+.bar-chart { display: flex; align-items: flex-end; gap: 2px; height: 44px; margin-top: 4px; padding-top: 4px; border-top: 1px solid #f0f0f2; }
+.bar { flex: 1; border-radius: 1.5px 1.5px 0 0; min-height: 4px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.05); }
+.bar.current { box-shadow: 0 0 0 1.5px #007aff, inset 0 0 0 0.5px rgba(0,0,0,0.05); }
+.bar-labels { display: flex; gap: 2px; font-size: 8.5px; color: #86868b; margin-top: 3px; font-weight: 500; }
+.bar-labels span { flex: 1; text-align: center; }
+.bar-labels span.cur { color: #007aff; font-weight: 600; }
+
+.leaflet-popup-content-wrapper { border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.16); }
+.leaflet-popup-content { margin: 14px 16px 12px; }
+.leaflet-popup-tip { box-shadow: 0 6px 24px rgba(0,0,0,0.16); }
+
+.city-tooltip {
+  background: rgba(29,29,31,0.92);
+  border: none;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 5px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+.city-tooltip:before { display: none; }
+
+.leaflet-control-zoom { border: none !important; box-shadow: 0 2px 10px rgba(0,0,0,0.12); border-radius: 8px !important; overflow: hidden; }
+.leaflet-control-zoom a { background: rgba(255,255,255,0.96) !important; color: #1d1d1f !important; border: none !important; font-weight: 400 !important; }
+.leaflet-control-zoom a:hover { background: #f2f2f5 !important; }
+
+.loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(255,255,255,0.94); padding: 14px 22px; border-radius: 10px; font-size: 13px; color: #1d1d1f; box-shadow: 0 4px 20px rgba(0,0,0,0.12); z-index: 999; }
+
+@media (max-width: 600px) {
+  .panel { left: 8px; right: 8px; top: 8px; width: auto; padding: 14px; }
+  .month-name { font-size: 22px; }
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="loading" class="loading">Loading map…</div>
+<div class="panel">
+  <h1>Southeast Asia Monsoon</h1>
+  <div class="subtitle">Drag to explore. Click any region or city for detail.</div>
+  <div class="month-display">
+    <span class="month-name" id="monthName">May</span>
+    <span class="month-num" id="monthNum">5 / 12</span>
+  </div>
+  <input type="range" min="0" max="11" value="4" class="slider" id="monthSlider">
+  <div class="month-buttons" id="monthButtons"></div>
+  <div class="legend">
+    <div class="legend-title">Rainfall intensity</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#f4e4b8"></div>Dry season</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#bcd5e8"></div>Light rain</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#5b94c5"></div>Moderate / wet</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#1f4e7d"></div>Heavy monsoon</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+<script>
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const COLORS = ['#f4e4b8', '#bcd5e8', '#5b94c5', '#1f4e7d'];
+const STATUS_LABELS = ['Dry', 'Light rain', 'Wet / moderate', 'Heavy monsoon'];
+const STATUS_BG    = ['#fef3d8', '#e1ecf6', '#cee0ee', '#d6e2ec'];
+const STATUS_TEXT  = ['#7a5a00', '#2d5a87', '#1f4e7d', '#0d2c4d'];
+
+// 0=dry, 1=light, 2=moderate, 3=heavy. Index 0=Jan ... 11=Dec.
+const REGIONS = {
+  'Vietnam – North':       { rain: [1,1,1,1,2,3,3,3,2,1,0,0], note: 'Hanoi, Halong Bay, Sapa. Cool & dry Nov–Apr. Hot wet peak Jun–Aug. Best: Oct–Apr.' },
+  'Vietnam – Central':     { rain: [1,0,0,0,1,1,1,1,2,3,3,2], note: 'Hue, Da Nang, Hoi An. Dry Feb–Aug. Wet & typhoon-prone Sep–Dec.' },
+  'Vietnam – South':       { rain: [0,0,1,1,2,3,3,3,3,3,1,0], note: 'Ho Chi Minh, Mekong, Phu Quoc. Dry Dec–Apr. Wet May–Oct, daily afternoon storms.' },
+  'Thailand – North/Main': { rain: [0,0,1,1,2,2,2,3,3,3,1,0], note: 'Bangkok, Chiang Mai, Krabi, Phuket. Dry Nov–Apr (cool Nov–Feb, hot Mar–Apr). Wet May–Oct.' },
+  'Thailand – Gulf East':  { rain: [1,0,0,0,1,1,1,1,2,3,3,2], note: 'Koh Samui, Koh Phangan, Koh Tao. Reverse pattern — driest Feb–Apr, wettest Oct–Dec.' },
+  'Cambodia':              { rain: [0,0,0,1,2,2,2,2,3,3,1,0], note: 'Angkor Wat, Phnom Penh, Sihanoukville. Dry Nov–Apr. Wet May–Oct.' },
+  'Laos':                  { rain: [0,0,0,1,2,3,3,3,2,1,0,0], note: 'Luang Prabang, Vientiane. Dry Nov–Apr. Wet May–Sep.' },
+  'Myanmar':               { rain: [0,0,0,1,2,3,3,3,2,1,0,0], note: 'Yangon, Bagan, Inle Lake. Dry Nov–Apr (cool Nov–Feb). Wet May–Sep.' },
+  'Malaysia – West':       { rain: [1,1,2,2,2,1,1,1,2,3,3,2], note: 'KL, Penang, Langkawi, Malacca. Wettest Sep–Nov. No true dry season — short showers year-round.' },
+  'Malaysia – East':       { rain: [3,2,1,1,1,1,1,1,2,2,3,3], note: 'Tioman, Perhentian, Sabah, Sarawak east. Wet Nov–Feb (NE monsoon). Dry & best Mar–Sep.' },
+  'Singapore':             { rain: [2,1,1,1,1,1,1,1,1,2,3,3], note: 'Wettest Nov–Jan (NE monsoon). Brief showers year-round; no true dry season.' },
+  'Indonesia – Main':      { rain: [3,3,2,1,1,0,0,0,0,1,2,3], note: 'Bali, Java, Lombok, Komodo. Dry Apr–Oct (peak Jul–Sep). Wet Nov–Mar.' },
+  'Indonesia – Sumatra':   { rain: [3,2,1,1,1,1,1,2,2,3,3,3], note: 'Lake Toba, Padang, north Sumatra. Wet Oct–Apr. Brief drier window Jun–Aug.' },
+  'Philippines':           { rain: [0,0,0,1,2,3,3,3,3,2,1,1], note: 'Manila, Cebu, Boracay, Palawan. Dry Dec–May. Wet Jun–Oct, typhoon risk Jul–Oct.' },
+  'Philippines – East':    { rain: [3,2,1,1,1,1,1,1,1,2,3,3], note: 'Eastern Samar, Surigao, eastern Mindanao. Reverse — wet Nov–Jan, drier May–Aug.' },
+  'Brunei':                { rain: [2,1,1,1,1,1,1,1,1,2,3,3], note: 'Wet Nov–Jan. Year-round humidity.' },
+  'Timor-Leste':           { rain: [3,3,2,1,0,0,0,0,0,0,1,2], note: 'Dili. Dry & best May–Oct. Wet Dec–Mar.' },
+  'Sri Lanka – Southwest': { rain: [0,0,1,2,3,3,2,2,2,3,2,1], note: 'Colombo, Galle, Kandy, Yala, Mirissa. Yala monsoon May–Sep. Inter-monsoon storms Oct–Nov. Best: Dec–Mar.' },
+  'Sri Lanka – Northeast': { rain: [3,1,0,0,0,0,0,0,0,2,3,3], note: 'Trincomalee, Jaffna, Arugam Bay, Nilaveli. Maha monsoon Oct–Jan. Best beach window May–Sep — opposite of SW coast.' },
+};
+
+// Country -> list of [regionName, bbox]. Bboxes are non-overlapping.
+const SPLITS = {
+  'Vietnam': [
+    ['Vietnam – North',   [100, 18, 112, 24]],
+    ['Vietnam – Central', [100, 14, 112, 18]],
+    ['Vietnam – South',   [100,  0, 112, 14]],
+  ],
+  'Thailand': [
+    ['Thailand – North/Main', [ 95, 11, 107, 22]],
+    ['Thailand – North/Main', [ 95,  4,  99.7, 11]], // Andaman peninsula uses main pattern
+    ['Thailand – Gulf East',  [ 99.7, 4, 107, 11]],
+  ],
+  'Malaysia': [
+    ['Malaysia – West', [ 99, -1, 106, 8]],
+    ['Malaysia – East', [106, -1, 121, 8]],
+  ],
+  'Indonesia': [
+    ['Indonesia – Sumatra', [ 94, -7, 106,  7]],
+    ['Indonesia – Main',    [106,-12, 142,  7]],
+  ],
+  'Philippines': [
+    ['Philippines',        [115, 4, 125.5, 22]],
+    ['Philippines – East', [125.5, 4, 130, 22]],
+  ],
+  'Sri Lanka': [
+    ['Sri Lanka – Southwest', [79,   5, 80.8, 10]],
+    ['Sri Lanka – Northeast', [80.8, 5, 82,   10]],
+  ],
+};
+
+const SINGLE_MAP = {
+  'Cambodia':'Cambodia','Laos':'Laos','Myanmar':'Myanmar',
+  'Singapore':'Singapore','Brunei':'Brunei',
+  'East Timor':'Timor-Leste','Timor-Leste':'Timor-Leste',
+};
+
+const SEA_COUNTRIES = new Set([
+  'Vietnam','Thailand','Cambodia','Laos','Myanmar','Malaysia','Singapore',
+  'Indonesia','Philippines','Brunei','East Timor','Timor-Leste','Sri Lanka',
+]);
+
+const CITIES = [
+  ['Hanoi',            21.03, 105.85, 'Vietnam – North'],
+  ['Ha Long Bay',      20.91, 107.18, 'Vietnam – North'],
+  ['Hoi An',           15.88, 108.34, 'Vietnam – Central'],
+  ['Da Nang',          16.05, 108.21, 'Vietnam – Central'],
+  ['Ho Chi Minh City', 10.78, 106.70, 'Vietnam – South'],
+  ['Phu Quoc',         10.22, 103.96, 'Vietnam – South'],
+  ['Bangkok',          13.75, 100.50, 'Thailand – North/Main'],
+  ['Chiang Mai',       18.79,  98.99, 'Thailand – North/Main'],
+  ['Phuket',            7.88,  98.39, 'Thailand – North/Main'],
+  ['Krabi',             8.05,  98.92, 'Thailand – North/Main'],
+  ['Koh Samui',         9.51, 100.01, 'Thailand – Gulf East'],
+  ['Koh Phangan',       9.74, 100.02, 'Thailand – Gulf East'],
+  ['Siem Reap',        13.36, 103.86, 'Cambodia'],
+  ['Phnom Penh',       11.56, 104.92, 'Cambodia'],
+  ['Luang Prabang',    19.89, 102.13, 'Laos'],
+  ['Vientiane',        17.97, 102.61, 'Laos'],
+  ['Bagan',            21.17,  94.86, 'Myanmar'],
+  ['Yangon',           16.87,  96.20, 'Myanmar'],
+  ['Kuala Lumpur',      3.14, 101.69, 'Malaysia – West'],
+  ['Penang',            5.41, 100.33, 'Malaysia – West'],
+  ['Langkawi',          6.35,  99.80, 'Malaysia – West'],
+  ['Tioman',            2.79, 104.17, 'Malaysia – East'],
+  ['Kota Kinabalu',     5.98, 116.07, 'Malaysia – East'],
+  ['Singapore',         1.35, 103.82, 'Singapore'],
+  ['Bali (Denpasar)',  -8.65, 115.22, 'Indonesia – Main'],
+  ['Jakarta',          -6.21, 106.85, 'Indonesia – Main'],
+  ['Yogyakarta',       -7.80, 110.36, 'Indonesia – Main'],
+  ['Komodo',           -8.55, 119.49, 'Indonesia – Main'],
+  ['Lake Toba',         2.68,  98.88, 'Indonesia – Sumatra'],
+  ['Manila',           14.60, 120.98, 'Philippines'],
+  ['Cebu',             10.32, 123.90, 'Philippines'],
+  ['Boracay',          11.97, 121.92, 'Philippines'],
+  ['Palawan (Coron)',  12.00, 120.20, 'Philippines'],
+  ['Siargao',           9.86, 126.05, 'Philippines – East'],
+  ['Colombo',           6.93,  79.86, 'Sri Lanka – Southwest'],
+  ['Galle',             6.05,  80.22, 'Sri Lanka – Southwest'],
+  ['Kandy',             7.29,  80.64, 'Sri Lanka – Southwest'],
+  ['Mirissa',           5.95,  80.46, 'Sri Lanka – Southwest'],
+  ['Trincomalee',       8.59,  81.21, 'Sri Lanka – Northeast'],
+  ['Arugam Bay',        6.84,  81.83, 'Sri Lanka – Northeast'],
+  ['Jaffna',            9.66,  80.02, 'Sri Lanka – Northeast'],
+];
+
+let currentMonth = new Date().getMonth();
+const regionLayers = [];
+const cityMarkers = [];
+
+const map = L.map('map', {
+  zoomControl: true,
+  attributionControl: true,
+  preferCanvas: true,
+}).setView([6, 108], 4);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  subdomains: 'abcd',
+  maxZoom: 11,
+  minZoom: 3,
+}).addTo(map);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
+  subdomains: 'abcd',
+  maxZoom: 11,
+  minZoom: 3,
+  pane: 'shadowPane',
+}).addTo(map);
+
+map.setMaxBounds([[-18, 70],[30, 145]]);
+
+function isEmptyGeom(g) {
+  if (!g || !g.coordinates) return true;
+  if (g.type === 'Polygon') return g.coordinates.length === 0 || g.coordinates.every(r => r.length < 4);
+  if (g.type === 'MultiPolygon') return g.coordinates.length === 0 || g.coordinates.every(p => p.every(r => r.length < 4));
+  return true;
+}
+
+function styleFor(rainVal, hover) {
+  return {
+    fillColor: COLORS[rainVal],
+    fillOpacity: hover ? 0.78 : 0.65,
+    color: hover ? '#1d1d1f' : '#ffffff',
+    weight: hover ? 1.6 : 0.9,
+    opacity: 0.9,
+  };
+}
+
+function buildBarChart(rain, current) {
+  const bars = rain.map((r, i) => {
+    const h = (r / 3) * 100;
+    const cls = i === current ? 'bar current' : 'bar';
+    return `<div class="${cls}" style="height:${Math.max(h, 6)}%; background:${COLORS[r]};" title="${MONTHS_SHORT[i]}: ${STATUS_LABELS[r]}"></div>`;
+  }).join('');
+  const labels = MONTHS_SHORT.map((m, i) => `<span class="${i===current?'cur':''}">${m[0]}</span>`).join('');
+  return `<div class="bar-chart">${bars}</div><div class="bar-labels">${labels}</div>`;
+}
+
+function popupHTML(title, region, data, subtitle) {
+  const r = data.rain[currentMonth];
+  return `<div class="popup-content">
+    <h3>${title}</h3>
+    ${subtitle ? `<div class="region-tag">${subtitle}</div>` : ''}
+    <span class="status" style="background:${STATUS_BG[r]}; color:${STATUS_TEXT[r]};">${MONTHS[currentMonth]}: ${STATUS_LABELS[r]}</span>
+    <div class="note">${data.note}</div>
+    ${buildBarChart(data.rain, currentMonth)}
+  </div>`;
+}
+
+function addRegionLayer(regionName, geojson) {
+  if (!REGIONS[regionName]) return;
+  const data = REGIONS[regionName];
+  const layer = L.geoJSON(geojson, {
+    style: styleFor(data.rain[currentMonth], false),
+    smoothFactor: 0.6,
+  });
+  layer.regionName = regionName;
+  layer.on({
+    mouseover: e => layer.setStyle(styleFor(REGIONS[regionName].rain[currentMonth], true)),
+    mouseout:  e => layer.setStyle(styleFor(REGIONS[regionName].rain[currentMonth], false)),
+    click: e => {
+      L.popup({ maxWidth: 320, className: 'region-popup' })
+        .setLatLng(e.latlng)
+        .setContent(popupHTML(regionName, regionName, REGIONS[regionName]))
+        .openOn(map);
+    },
+  });
+  layer.addTo(map);
+  regionLayers.push(layer);
+}
+
+async function loadCountries() {
+  const sources = [
+    'https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json',
+    'https://cdn.jsdelivr.net/gh/johan/world.geo.json@master/countries.geo.json',
+  ];
+  let data = null;
+  for (const url of sources) {
+    try {
+      const resp = await fetch(url);
+      if (resp.ok) { data = await resp.json(); break; }
+    } catch (e) { /* try next */ }
+  }
+  if (!data) throw new Error('Failed to fetch country GeoJSON');
+
+  const seaFeatures = data.features.filter(f => SEA_COUNTRIES.has(f.properties.name));
+
+  for (const feat of seaFeatures) {
+    const cName = feat.properties.name;
+    if (SPLITS[cName]) {
+      for (const [regionName, bbox] of SPLITS[cName]) {
+        let clipped;
+        try { clipped = turf.bboxClip(feat, bbox); } catch (e) { continue; }
+        if (!clipped || isEmptyGeom(clipped.geometry)) continue;
+        addRegionLayer(regionName, clipped);
+      }
+    } else {
+      const regionName = SINGLE_MAP[cName] || cName;
+      addRegionLayer(regionName, feat);
+    }
+  }
+}
+
+function addCityMarkers() {
+  for (const [name, lat, lon, region] of CITIES) {
+    if (!REGIONS[region]) continue;
+    const marker = L.circleMarker([lat, lon], {
+      radius: 4,
+      fillColor: '#1d1d1f',
+      color: '#ffffff',
+      weight: 1.5,
+      opacity: 1,
+      fillOpacity: 1,
+      pane: 'markerPane',
+    }).addTo(map);
+    marker.cityName = name;
+    marker.cityRegion = region;
+    marker.bindTooltip(name, { direction: 'top', offset: [0, -4], className: 'city-tooltip' });
+    marker.on('click', () => {
+      const data = REGIONS[region];
+      L.popup({ maxWidth: 320 })
+        .setLatLng([lat, lon])
+        .setContent(popupHTML(name, region, data, region))
+        .openOn(map);
+    });
+    cityMarkers.push(marker);
+  }
+}
+
+function updateAll() {
+  for (const layer of regionLayers) {
+    const data = REGIONS[layer.regionName];
+    layer.setStyle(styleFor(data.rain[currentMonth], false));
+  }
+  // Refresh open popup if any
+  const openPop = map._popup;
+  if (openPop && openPop.isOpen()) {
+    // Force re-render by closing — user can re-click
+  }
+}
+
+function setMonth(m) {
+  currentMonth = m;
+  document.getElementById('monthName').textContent = MONTHS[m];
+  document.getElementById('monthNum').textContent = `${m + 1} / 12`;
+  document.getElementById('monthSlider').value = m;
+  document.querySelectorAll('.month-btn').forEach((b, i) => b.classList.toggle('active', i === m));
+  updateAll();
+}
+
+(function buildMonthButtons() {
+  const c = document.getElementById('monthButtons');
+  MONTHS_SHORT.forEach((m, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'month-btn' + (i === currentMonth ? ' active' : '');
+    btn.textContent = m;
+    btn.onclick = () => setMonth(i);
+    c.appendChild(btn);
+  });
+})();
+
+document.getElementById('monthSlider').value = currentMonth;
+document.getElementById('monthSlider').addEventListener('input', e => setMonth(parseInt(e.target.value, 10)));
+setMonth(currentMonth);
+
+loadCountries()
+  .then(() => { addCityMarkers(); document.getElementById('loading').style.display = 'none'; })
+  .catch(err => {
+    console.error(err);
+    document.getElementById('loading').textContent = 'Failed to load map data. Check internet connection and refresh.';
+  });
+</script>
+</body>
+</html>
